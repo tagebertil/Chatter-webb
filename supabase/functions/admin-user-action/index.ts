@@ -1,0 +1,84 @@
+import { createClient } from 'npm:@supabase/supabase-js@2';
+
+const cors = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
+  status, headers: { ...cors, 'Content-Type': 'application/json' },
+});
+const usernameOk = (v: unknown): v is string =>
+  typeof v === 'string' && /^[a-z0-9_]{3,24}$/i.test(v.trim());
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
+  if (req.method !== 'POST') return reply({ error: 'Method not allowed' }, 405);
+  const url = Deno.env.get('SUPABASE_URL');
+  const publishableKeys = JSON.parse(Deno.env.get('SUPABASE_PUBLISHABLE_KEYS') || '{}');
+  const secretKeys = JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') || '{}');
+  const anon = Deno.env.get('SUPABASE_ANON_KEY') || publishableKeys.default || Object.values(publishableKeys)[0];
+  const service = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || secretKeys.default || Object.values(secretKeys)[0];
+  const token = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
+  if (!url || !anon || !service || !token) return reply({ error: 'Not authorized' }, 401);
+
+  const auth = createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false } });
+  const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
+  const { data: { user: actor }, error: authError } = await auth.auth.getUser(token);
+  if (authError || !actor) return reply({ error: 'Not authorized' }, 401);
+  const [{ data: actorRole }, { data: actorProfile }] = await Promise.all([
+    admin.from('account_roles').select('role').eq('user_id', actor.id).maybeSingle(),
+    admin.from('profiles').select('account_status').eq('id', actor.id).maybeSingle(),
+  ]);
+  if (!actorRole || actorProfile?.account_status !== 'active' || !['OWNER', 'ADMIN'].includes(actorRole.role)) {
+    return reply({ error: 'Not authorized' }, 403);
+  }
+
+  let body: Record<string, unknown>;
+  try { body = await req.json(); } catch { return reply({ error: 'Invalid request' }, 400); }
+
+  if (body.action === 'create-user') {
+    const username = typeof body.username === 'string' ? body.username.trim().toLowerCase() : '';
+    const password = typeof body.password === 'string' ? body.password : '';
+    const requestedRole = typeof body.role === 'string' ? body.role : 'USER';
+    if (!usernameOk(username) || username === 'carl' || password.length < 10 || password.length > 128) {
+      return reply({ error: 'Choose a valid username and a password of at least 10 characters. Carl is reserved.' }, 400);
+    }
+    if (!['USER', 'MODERATOR', 'ADMIN'].includes(requestedRole) ||
+        (actorRole.role === 'ADMIN' && requestedRole === 'ADMIN')) {
+      return reply({ error: 'This role cannot be assigned by your account.' }, 403);
+    }
+    const email = `${username}@accounts.chatter.invalid`;
+    const { data: created, error: createError } = await admin.auth.admin.createUser({
+      email, password, email_confirm: true,
+      user_metadata: { username, display_name: username, chatter_username_auth: true },
+    });
+    if (createError || !created.user) return reply({ error: 'Account could not be created. Check whether the username is already taken.' }, 409);
+
+    if (requestedRole !== 'USER') {
+      const caller = createClient(url, anon, {
+        auth: { persistSession: false, autoRefreshToken: false },
+        global: { headers: { Authorization: `Bearer ${token}` } },
+      });
+      const { error } = await caller.rpc('set_account_role', {
+        target_user: created.user.id, new_role: requestedRole,
+      });
+      if (error) {
+        await admin.auth.admin.deleteUser(created.user.id);
+        return reply({ error: 'Account was created but the requested role could not be assigned.' }, 403);
+      }
+    }
+    return reply({ ok: true, username }, 201);
+  }
+
+  if (body.action !== 'delete-user' || typeof body.user_id !== 'string') {
+    return reply({ error: 'Invalid request' }, 400);
+  }
+  const { data: target } = await admin.from('account_roles').select('role').eq('user_id', body.user_id).maybeSingle();
+  if (target?.role === 'OWNER' || (actorRole.role === 'ADMIN' && target?.role === 'ADMIN')) {
+    return reply({ error: 'This account is protected' }, 403);
+  }
+  const { error } = await admin.auth.admin.deleteUser(body.user_id);
+  if (error) return reply({ error: 'Could not remove account' }, 400);
+  return reply({ ok: true });
+});

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="sv">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<meta name="theme-color" content="#f5f5f5" />
+		<meta name="description" content="CHATTER - hitta ditt folk och prata om det du gillar." />
+		<title>CHATTER — din plats att prata</title>
+		<link rel="stylesheet" href="styles.css" />
+		<script type="module" src="app.js"></script>
+	</head>
+	<body>
+		<div class="app-shell">
+			<aside class="sidebar" aria-label="Huvudmeny">
+				<a class="brand" href="#home" data-view="home" aria-label="CHATTER, hem">
+					<span class="brand-mark">c</span>
+					<span class="brand-name">CHATTER</span>
+				</a>
+
+				<div class="workspace-switcher">
+					<span class="workspace-icon">C</span>
+					<span class="workspace-copy"><strong>Din plats</strong><small>Personligt utrymme</small></span>
+					<span class="chevron">⌄</span>
+				</div>
+
+				<nav class="primary-nav" aria-label="Navigering">
+					<p class="nav-label">MENY</p>
+					<button class="nav-item active" type="button" data-view="home"><span class="nav-icon" data-icon="home"></span><span>Hem</span></button>
+					<button class="nav-item" type="button" data-view="discover"><span class="nav-icon" data-icon="compass"></span><span>Upptäck</span><span class="nav-new">NYTT</span></button>
+					<button class="nav-item" type="button" data-view="rooms"><span class="nav-icon" data-icon="hash"></span><span>Chattrum</span></button>
+					<button class="nav-item" type="button" data-view="messages"><span class="nav-icon" data-icon="message"></span><span>Direktmeddelanden</span></button>
+					<button class="nav-item" type="button" data-view="friends"><span class="nav-icon" data-icon="users"></span><span>Vänner</span></button>
+					<p class="nav-label nav-label-spaced">DU</p>
+					<button class="nav-item" type="button" data-view="profile"><span class="nav-icon" data-icon="user"></span><span>Min profil</span></button>
+					<button class="nav-item" type="button" data-view="settings"><span class="nav-icon" data-icon="settings"></span><span>Inställningar</span></button>
+				</nav>
+
+				<div class="sidebar-bottom">
+					<div class="online-card"><span class="online-dot"></span><span><strong>CHATTER</strong><small>Logga in för att chatta</small></span><button class="icon-button presence-button" type="button" aria-label="Ändra onlinestatus" title="Ändra onlinestatus"><span data-icon="more"></span></button></div>
+					<button class="account-button" type="button" data-view="profile"><span class="avatar avatar-you">C</span><span class="account-copy"><strong data-profile-name>Konto</strong><small>Visa profil</small></span><span class="more-dots">···</span></button>
+				</div>
+			</aside>
+
+			<main class="main-area">
+				<header class="topbar">
+					<div class="breadcrumbs"><span>Din plats</span><span class="crumb-slash">/</span><strong id="page-title">Hem</strong><a id="admin-panel-link" class="admin-panel-link hidden" href="admin.html">Adminpanel</a></div>
+					<div class="topbar-actions">
+						<label class="search-box"><span class="search-icon" data-icon="search"></span><input id="global-search" type="search" placeholder="Sök rum och personer" aria-label="Sök rum och personer" /><kbd>⌘ K</kbd></label>
+						<button class="icon-button notification-button" type="button" aria-label="Aviseringar" title="Aviseringar"><span data-icon="bell"></span><i></i></button>
+					<button class="avatar avatar-you top-avatar" type="button" data-view="profile" aria-label="Öppna din profil">C</button>
+					</div>
+				</header>
+				<aside id="setup-notice" class="setup-notice hidden" role="status">Supabase saknar lokal konfiguration. CHATTER visar inga demokonton och väntar på anslutningsuppgifter.</aside>
+				<section id="app-content" class="page-content" aria-live="polite"></section>
+			</main>
+		</div>
+		<div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
+	</body>
+</html>
+ 

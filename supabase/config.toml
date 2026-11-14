@@ -1,0 +1,5 @@
+[functions.username-auth]
+verify_jwt = false
+
+[functions.admin-user-action]
+verify_jwt = true
