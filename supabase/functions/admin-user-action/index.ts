@@ -74,8 +74,20 @@ Deno.serve(async (req) => {
   if (body.action !== 'delete-user' || typeof body.user_id !== 'string') {
     return reply({ error: 'Invalid request' }, 400);
   }
-  const { data: target } = await admin.from('account_roles').select('role').eq('user_id', body.user_id).maybeSingle();
-  if (target?.role === 'OWNER' || (actorRole.role === 'ADMIN' && target?.role === 'ADMIN')) {
+  const [{ data: targetRole, error: targetRoleError }, { data: targetProfile, error: targetProfileError }] = await Promise.all([
+    admin.from('account_roles').select('role').eq('user_id', body.user_id).maybeSingle(),
+    admin.from('profiles').select('username').eq('id', body.user_id).maybeSingle(),
+  ]);
+  if (targetRoleError || targetProfileError) {
+    console.error('admin-user-action: target authorization lookup failed', {
+      roleError: targetRoleError?.message,
+      profileError: targetProfileError?.message,
+    });
+    return reply({ error: 'Could not verify the target account permissions.' }, 503);
+  }
+  if (!targetRole || !targetProfile) return reply({ error: 'Account not found.' }, 404);
+  if (targetRole.role === 'OWNER' || targetProfile.username.toLowerCase() === 'carl' ||
+      (actorRole.role === 'ADMIN' && targetRole.role === 'ADMIN')) {
     return reply({ error: 'This account is protected' }, 403);
   }
   const { error } = await admin.auth.admin.deleteUser(body.user_id);
