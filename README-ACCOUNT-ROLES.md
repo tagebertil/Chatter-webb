@@ -8,7 +8,7 @@ New accounts use a private `.invalid` Auth identifier created server-side. The l
 
 ## Supabase setup
 
-1. Check migration history and the existing tables before applying SQL. Apply only migrations not already run, in this order: `202611130001_chatter_core.sql`, `202611130002_user_created_rooms.sql`, `202611140001_roles_and_moderation.sql`, `202611140002_owner_login_promotion.sql`. Do not rerun an applied migration. If `202611140001` was already applied, apply only `202611140002`. Existing accounts retain their credentials and data; existing profiles become `USER`.
+1. Check migration history and the existing tables before applying SQL. Apply only migrations not already run, in this order: `202611130001_chatter_core.sql`, `202611130002_user_created_rooms.sql`, `202611140001_roles_and_moderation.sql`, `202611140002_owner_login_promotion.sql`, `202611160001_security_hardening.sql`, `202611160002_notifications_calls.sql`. Do not rerun an applied migration. If the first five have already been applied, apply only `202611160002`. Existing accounts retain their credentials and data; existing profiles become `USER`.
 2. In Supabase Authentication settings, disable public sign-ups. New accounts are created by the `username-auth` Edge Function with Supabase Auth's Admin API.
 3. Authenticate and link the Supabase CLI, then deploy from the project root:
 
@@ -68,6 +68,7 @@ The synthetic `.invalid` identifier is internal and is not displayed to CHATTER 
 - Supabase Auth owns password hashing and sessions.
 - `account_roles` is protected by RLS. Only the service-only first-login path may assign `OWNER`; OWNER cannot be demoted or deleted through CHATTER.
 - `ADMIN` cannot assign `ADMIN` or affect OWNER. `MODERATOR` cannot change roles or system settings. Role changes, suspension, moderation, room management, and the room-creation setting are enforced by database functions and policies.
+- Staff can moderate messages in public rooms and private messages attached to a report; moderators cannot enumerate users' global block lists. RPC helpers are not executable by anonymous callers.
 - Public registration is limited to six attempts per client IP per hour. The rate-limit key is an HMAC fingerprint; the raw IP is not stored.
 
 The local build can be tested without writing to the remote project. Actual login promotion and the admin panel require the migration and both Edge Functions to be deployed first. Confirm the migration state in Supabase before running SQL; local files cannot reveal remote deployment state.

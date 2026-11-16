@@ -18,6 +18,14 @@ Follow [README-ACCOUNT-ROLES.md](README-ACCOUNT-ROLES.md) for the non-destructiv
 
 The application uses username and password, Supabase Auth, RLS, and the `username-auth` and `admin-user-action` Edge Functions. Users do not need an email address. Internal Auth identifiers are created and kept server-side; the account screen does not display them. The frontend only receives the public Publishable key.
 
+## Notifications and calls
+
+Review and apply `supabase/migrations/202611160002_notifications_calls.sql` in SQL Editor after the prior role/security migrations. It adds private notification preferences, per-room unread tracking, Web Push subscription storage, and call/session/signal tables with RLS and server-checked RPCs. It does not rewrite or delete current messages, users, or rooms. Do not apply it twice if already applied.
+
+In CHATTER, open **Inställningar → Notiser** to choose in-app alerts, sound, and browser desktop notifications. The browser asks permission only when desktop alerts or Web Push are enabled. Web Push uses the public `VITE_WEB_PUSH_PUBLIC_KEY`; keep the matching VAPID private key exclusively in Supabase Edge Function secrets. The service worker and subscription storage are present, but notifications while the site is closed will not send until a server-side Web Push sender is implemented and deployed.
+
+Calls use peer-to-peer WebRTC and authenticated Supabase Realtime signaling. Microphone/camera permission is requested when joining a call. Audio/video group calls use a mesh connection intended for small groups. The current client has a STUN fallback; some NAT/firewall combinations will fail until a TURN provider and short-lived TURN credentials are configured. No TURN or push secrets are embedded in the frontend.
+
 ## Run and build locally
 
 ```powershell

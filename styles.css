@@ -262,6 +262,40 @@ html[data-theme='dark'] .workspace-icon, html[data-theme='dark'] .mini-avatar { 
 .setting-row > span { display: grid; gap: 4px; }
 .setting-row small { color: var(--muted); }
 .setting-row select { padding: 7px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); }
+
+/* Notifications and WebRTC call controls */
+.setting-toggle { cursor: pointer; }
+.setting-toggle input { width: 18px; height: 18px; accent-color: var(--ink); }
+.push-note, .call-connection-note { color: var(--muted); font-size: 10px; line-height: 1.55; }
+.notification-button i { display: none; }
+.notification-button i.has-unread { display: block; width: 8px; height: 8px; background: #222; box-shadow: 0 0 0 2px var(--surface); }
+html[data-theme='dark'] .notification-button i.has-unread { background: #fff; }
+.call-action-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.call-invite-card, .active-call-panel { position: fixed; z-index: 1000; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--ink); box-shadow: 0 20px 70px rgba(0,0,0,.24); }
+.call-invite-card { right: 22px; bottom: 22px; display: grid; width: min(360px, calc(100vw - 28px)); gap: 10px; padding: 17px; }
+.call-invite-card > strong { font-size: 14px; }
+.call-invite-card > span { color: var(--muted); font-size: 12px; }
+.call-invite-card > div { display: flex; justify-content: flex-end; gap: 8px; }
+.active-call-panel { right: 20px; bottom: 20px; display: grid; width: min(540px, calc(100vw - 30px)); max-height: min(80vh, 700px); gap: 12px; padding: 14px; overflow: auto; }
+.active-call-panel header, .active-call-panel footer { display: flex; align-items: center; justify-content: space-between; gap: 7px; }
+.active-call-panel header > div { display: grid; gap: 3px; }
+.active-call-panel header small { color: var(--muted); font-size: 9px; letter-spacing: .12em; }
+.active-call-panel header strong { font-size: 13px; }
+.active-call-panel footer { flex-wrap: wrap; justify-content: center; }
+.active-call-panel footer button { min-height: 34px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-soft); color: var(--ink); cursor: pointer; font-size: 10px; }
+.active-call-panel footer .danger-button { background: #252525; color: white; }
+.call-video-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 8px; }
+.call-video, .call-video-tile { width: 100%; min-height: 125px; border-radius: 9px; background: #111; object-fit: cover; }
+.call-video.local { grid-column: 1 / -1; max-height: 260px; }
+.call-video-tile { position: relative; overflow: hidden; }
+.call-video-tile .call-video { display: block; height: 100%; }
+.call-video-tile.audio-only, .call-video.audio-only { display: grid; min-height: 125px; place-items: center; background: var(--surface-soft); }
+.call-video-tile.audio-only .call-video { display: none; }
+.call-video-label { position: absolute; right: 8px; bottom: 8px; left: 8px; color: white; font-size: 10px; text-shadow: 0 1px 4px #000; }
+.call-participant-list { color: var(--muted); font-size: 10px; }
+.active-call-panel.minimized { width: 255px; max-height: 68px; overflow: hidden; }
+.active-call-panel.minimized .call-video-grid, .active-call-panel.minimized .call-participant-list, .active-call-panel.minimized footer, .active-call-panel.minimized .call-connection-note { display: none; }
+@media (max-width: 560px) { .active-call-panel { right: 8px; bottom: 8px; width: calc(100vw - 16px); max-height: 78vh; padding: 10px; } .active-call-panel footer button { flex: 1 1 42%; } .call-invite-card { right: 8px; bottom: 8px; } .chat-room-header { align-items: flex-start; flex-wrap: wrap; } }
 .hidden { display: none !important; }
 .profile-image-preview { display: block; width: 96px; height: 96px; border: 1px solid var(--line); border-radius: 14px; object-fit: cover; }
 .setup-notice { margin: 14px auto 0; width: min(1120px, calc(100% - 76px)); padding: 10px 14px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface-soft); color: var(--muted); font-size: 11px; line-height: 1.5; }
