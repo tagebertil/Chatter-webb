@@ -134,3 +134,9 @@ a { color: inherit; }
 @media (max-width: 430px) { .admin-breadcrumb > span:first-child, .admin-breadcrumb > span:nth-child(2) { display: none; } .admin-top-actions { gap: 5px; } .role-preview select { max-width: 100px; } .admin-page-heading { align-items: flex-start; } .admin-page-heading .admin-button { min-height: 30px; padding-inline: 8px; font-size: 8px; } .table-toolbar { align-items: stretch; } .admin-search { width: 100%; } .stat-topline { font-size: 8px; } .stat-value { font-size: 20px; } }
 @media (max-width: 620px) { .security-ban-form { grid-template-columns: 1fr; } .security-ban-form h2, .security-ban-form .security-ack, .security-ban-form > button { grid-column: 1; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
+
+.admin-user-name { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.admin-user-name .admin-button { flex: 0 0 auto; }
+.user-ip-value { margin: 0; padding: 12px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface-soft); font-size: 14px; overflow-wrap: anywhere; }
+.user-ip-value code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+.user-ip-time { margin: -6px 0 0; color: var(--muted); font-size: 9px; }

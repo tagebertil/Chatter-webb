@@ -1,5 +1,6 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { trustedClientIp } from '../_shared/client-ip.js';
+import { isUuid, recordedIpResult } from '../_shared/security-center-data.js';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -47,6 +48,17 @@ Deno.serve(async (req) => {
 
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch { return reply({ error: 'Invalid request.' }, 400); }
+  if (body.action === 'lookup-user-ip') {
+    if (!isUuid(body.user_id)) return reply({ error: 'Invalid user id.' }, 400);
+    const { data, error } = await admin.rpc('owner_lookup_user_ip', {
+      p_actor_id: user.id, p_target_user: body.user_id,
+    });
+    if (error) {
+      console.error('security-center: user IP lookup failed', { code: error.code, message: error.message });
+      return reply({ error: 'Could not load the trusted IP record.' }, error.message?.includes('User not found') ? 404 : 503);
+    }
+    return reply(recordedIpResult(data));
+  }
   if (body.action === 'list-bans') {
     const { data, error } = await admin.rpc('owner_list_ip_bans', { p_actor_id: user.id });
     if (error) {

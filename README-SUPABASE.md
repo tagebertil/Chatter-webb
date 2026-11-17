@@ -52,3 +52,7 @@ Open the local URL shown by Vite, normally `http://localhost:5173`. Account crea
 ## Current features
 
 The app includes direct messages, friend requests, public and user-created rooms, profile editing, themes, reports, block controls, presence, and role-checked moderation. The admin page reads live Supabase data and exposes account creation/deletion, suspension, role management, room editing/deletion, report review, message moderation, block review, and OWNER-only settings. Role and account protections are enforced by database policies/functions and Edge Functions, not just by hiding controls.
+
+## OWNER user IP lookup
+
+The per-user **Visa IP** action requires `supabase/migrations/202611170002_owner_user_ip_lookup.sql`, run manually in Supabase SQL Editor after `202611170001_owner_ip_security_center.sql`. It creates a private latest-IP record table and service-role-only RPCs; it also extends the existing OWNER security audit with the looked-up account. Deploy the updated `username-auth` and `security-center` Edge Functions with the existing JWT configuration. `username-auth` records the trusted proxy IP after a successful sign-in or signup. Older accounts will show no recorded address until they sign in again after deployment. IP lookup is performed only through `security-center`; do not expose or query the private table from the frontend. Each valid lookup is written to the private security audit before the IP is returned.
