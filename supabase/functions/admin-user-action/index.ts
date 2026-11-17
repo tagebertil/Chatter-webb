@@ -1,4 +1,5 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import { trustedClientIp } from '../_shared/client-ip.js';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -33,6 +34,15 @@ Deno.serve(async (req) => {
   if (!actorRole || actorProfile?.account_status !== 'active' || !['OWNER', 'ADMIN'].includes(actorRole.role)) {
     return reply({ error: 'Not authorized' }, 403);
   }
+  const clientIp = trustedClientIp(req.headers);
+  if (!clientIp) return reply({ error: 'IP security verification is unavailable.' }, 503);
+  const { data: ipBan, error: ipBanError } = await admin.rpc('security_ip_ban_check', { p_client_ip: clientIp });
+  if (ipBanError) {
+    console.error('admin-user-action: IP ban lookup failed', { code: ipBanError.code, message: ipBanError.message });
+    return reply({ error: 'IP security verification is unavailable.' }, 503);
+  }
+  if (ipBan) return reply({ code: 'IP_BANNED', error: 'This IP address is blocked.', reason: ipBan.reason,
+    appeal_contact: ipBan.appeal_contact, expires_at: ipBan.expires_at }, 403);
 
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch { return reply({ error: 'Invalid request' }, 400); }
@@ -56,12 +66,8 @@ Deno.serve(async (req) => {
     if (createError || !created.user) return reply({ error: 'Account could not be created. Check whether the username is already taken.' }, 409);
 
     if (requestedRole !== 'USER') {
-      const caller = createClient(url, anon, {
-        auth: { persistSession: false, autoRefreshToken: false },
-        global: { headers: { Authorization: `Bearer ${token}` } },
-      });
-      const { error } = await caller.rpc('set_account_role', {
-        target_user: created.user.id, new_role: requestedRole,
+      const { error } = await admin.rpc('set_account_role_as_actor', {
+        p_actor_id: actor.id, target_user: created.user.id, new_role: requestedRole,
       });
       if (error) {
         await admin.auth.admin.deleteUser(created.user.id);

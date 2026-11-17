@@ -1,4 +1,5 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import { trustedClientIp } from '../_shared/client-ip.js';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -46,17 +47,27 @@ Deno.serve(async (req) => {
     return respond({ error: 'Det användarnamnet är reserverat.' }, 409);
   }
 
+  if (action !== 'register' && action !== 'login') {
+    return respond({ error: 'Ogiltig åtgärd.' }, 400);
+  }
+
+  const clientIp = trustedClientIp(req.headers);
+  if (!clientIp) return respond({ error: 'IP-säkerhetskontrollen kunde inte verifieras. Försök igen via CHATTER-webbplatsen.' }, 503);
+  const { data: ipBan, error: ipBanError } = await admin.rpc('security_ip_ban_check', { p_client_ip: clientIp });
+  if (ipBanError) {
+    console.error('username-auth: IP ban lookup failed', { code: ipBanError.code, message: ipBanError.message });
+    return respond({ error: 'IP-säkerhetskontrollen är tillfälligt otillgänglig.' }, 503);
+  }
+  if (ipBan) {
+    return respond({ code: 'IP_BANNED', error: 'Den här IP-adressen är spärrad.', reason: ipBan.reason,
+      appeal_contact: ipBan.appeal_contact, expires_at: ipBan.expires_at }, 403);
+  }
+
   if (action === 'register') {
-    const ip = req.headers.get('cf-connecting-ip') || req.headers.get('x-forwarded-for')?.split(',')[0].trim();
-    if (!ip || ip.length > 160) return respond({ error: 'Registreringen är tillfälligt otillgänglig.' }, 503);
-    const bucketKey = await ipFingerprint(ip, serviceKey);
+    const bucketKey = await ipFingerprint(clientIp, serviceKey);
     const { data: allowed, error } = await admin.rpc('consume_username_signup_limit', { p_bucket_key: bucketKey });
     if (error) return respond({ error: 'Registreringen är inte konfigurerad ännu.' }, 503);
     if (!allowed) return respond({ error: 'För många registreringsförsök från den här anslutningen. Försök igen om en timme.' }, 429);
-  }
-
-  if (action !== 'register' && action !== 'login') {
-    return respond({ error: 'Ogiltig åtgärd.' }, 400);
   }
 
   if (action === 'login') {
