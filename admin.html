@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<meta name="theme-color" content="#ffffff" />
+		<meta name="description" content="CHATTER administration demo" />
+		<title>Admin Console | CHATTER</title>
+		<link rel="stylesheet" href="styles.css" />
+		<link rel="stylesheet" href="admin.css" />
+		<script src="admin.js" defer></script>
+	</head>
+	<body>
+		<div class="admin-shell">
+			<aside class="admin-sidebar" aria-label="Admin navigation">
+				<a class="admin-brand" href="index.html" aria-label="CHATTER home"><span class="admin-brand-mark">c</span><span>CHATTER<span class="admin-brand-sub">CONTROL</span></span></a>
+				<div class="admin-workspace"><span class="admin-workspace-mark">C</span><span><strong>Administration</strong><small>Platform controls</small></span></div>
+				<nav class="admin-nav" aria-label="Admin sections">
+					<p class="admin-nav-label">WORKSPACE</p>
+					<button class="admin-nav-item active" type="button" data-page="overview"><span data-admin-icon="overview"></span><span>Overview</span></button>
+					<button class="admin-nav-item" type="button" data-page="users"><span data-admin-icon="users"></span><span>Users</span></button>
+					<button class="admin-nav-item" type="button" data-page="administrators"><span data-admin-icon="shield"></span><span>Administrators</span></button>
+				</nav>
+				<div class="admin-sidebar-footer">
+					<div class="admin-profile"><span class="admin-avatar owner-avatar">CO</span><span><strong>CHATTER Owner</strong><small id="sidebar-role">Owner · demo</small></span><i class="admin-online-dot"></i></div>
+					<a class="admin-logout" href="index.html"><span data-admin-icon="logout"></span><span>Back to CHATTER</span></a>
+				</div>
+			</aside>
+
+			<main class="admin-main">
+				<header class="admin-topbar">
+					<div class="admin-breadcrumb"><span>CHATTER</span><span>/</span><strong id="admin-page-title">Overview</strong></div>
+					<div class="admin-top-actions">
+						<label class="role-preview">Role preview <select id="role-preview" aria-label="Preview an admin role"><option value="owner">Owner</option><option value="head">Head Admin</option><option value="assistant">Assistant Admin</option></select></label>
+						<button class="admin-icon-button" type="button" data-theme-cycle aria-label="Change theme" title="Change theme"><span data-admin-icon="theme"></span></button>
+						<span class="theme-label" id="theme-label">System</span>
+					</div>
+				</header>
+				<div class="demo-banner"><span class="demo-indicator"></span><strong>DEMO DATA</strong><span>Local sample records only. Role preview and actions are not protected by a server and do not affect real accounts.</span></div>
+				<section class="admin-content" id="admin-content" aria-live="polite"></section>
+			</main>
+		</div>
+		<div class="admin-modal-root" id="admin-modal-root"></div>
+		<div class="admin-toast-region" id="admin-toast-region" aria-live="polite" aria-atomic="true"></div>
+	</body>
+</html>
