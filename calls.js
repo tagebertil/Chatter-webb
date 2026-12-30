@@ -11,6 +11,7 @@ export class ChatterCalls {
 		this.session = null;
 		this.localStream = null;
 		this.screenStream = null;
+		this.cameraEnabledBeforeShare = null;
 		this.peers = new Map();
 		this.names = new Map([[user.id, profile.display_name || profile.username]]);
 		this.participantChannel = null;
@@ -141,7 +142,8 @@ export class ChatterCalls {
 		panel.className = 'active-call-panel';
 		panel.setAttribute('aria-label', 'Aktivt samtal');
 		const initialStatus = this.session.created_by === this.user.id ? 'Ringer…' : 'Ansluter…';
-		panel.innerHTML = `<header><div><small>${this.session.room_id ? 'GRUPPSAMTAL' : 'SAMTAL'}</small><strong>${this.session.media_mode === 'video' ? 'Videosamtal' : 'Röstsamtal'} · ${initialStatus}</strong></div><button type="button" class="icon-button" aria-label="Stäng samtalsfönster" data-call-control="minimize">−</button></header><div class="call-video-grid" id="call-video-grid"></div><div class="call-participant-list" id="call-participant-list"></div><footer><button type="button" class="secondary-button" data-call-control="mute">Stäng av mikrofon</button><button type="button" class="secondary-button" data-call-control="camera">Stäng av kamera</button><button type="button" class="secondary-button" data-call-control="screen">Dela skärm</button><button type="button" class="danger-button" data-call-control="hangup">Lägg på</button></footer><p class="call-connection-note">Anslutningen använder WebRTC. Vissa nätverk behöver en konfigurerad TURN-tjänst.</p>`;
+		panel.classList.add('call-fullscreen');
+		panel.innerHTML = `<header><div><small>${this.session.room_id ? 'GRUPPSAMTAL' : 'SAMTAL'}</small><strong>${this.session.media_mode === 'video' ? 'Videosamtal' : 'Röstsamtal'} · ${initialStatus}</strong></div><button type="button" class="icon-button call-expand-button" aria-label="Minimera samtalet" title="Minimera samtalet" data-call-control="minimize">⌄</button></header><div class="call-video-grid" id="call-video-grid"></div><div class="call-participant-list" id="call-participant-list"></div><footer><button type="button" class="secondary-button" data-call-control="mute" aria-pressed="false">Stäng av mikrofon</button><button type="button" class="secondary-button" data-call-control="camera" aria-pressed="${Boolean(this.localStream?.getVideoTracks().some(track => track.enabled))}">${this.localStream?.getVideoTracks().length ? 'Stäng av kamera' : 'Slå på kamera'}</button><button type="button" class="secondary-button" data-call-control="screen" aria-pressed="false">Dela skärm</button><button type="button" class="danger-button" data-call-control="hangup">Lägg på</button></footer><p class="call-connection-note">Anslutningen använder WebRTC. Vissa nätverk behöver en konfigurerad TURN-tjänst.</p>`;
 		document.body.append(panel);
 		const local = document.createElement('video');
 		local.autoplay = true; local.playsInline = true; local.muted = true; local.className = 'call-video local'; local.dataset.peerVideo = this.user.id;
@@ -257,12 +259,23 @@ export class ChatterCalls {
 
 	async control(action) {
 		if (action === 'hangup') return this.hangup();
-		if (action === 'minimize') { document.querySelector('#active-call-panel')?.classList.toggle('minimized'); return; }
+		if (action === 'minimize') {
+			const panel = document.querySelector('#active-call-panel');
+			if (!panel) return;
+			const minimized = panel.classList.toggle('minimized');
+			panel.classList.toggle('call-fullscreen', !minimized);
+			const button = panel.querySelector('[data-call-control="minimize"]');
+			button?.setAttribute('aria-label', minimized ? 'Visa samtalet i helskärm' : 'Minimera samtalet');
+			button?.setAttribute('title', minimized ? 'Visa samtalet i helskärm' : 'Minimera samtalet');
+			button.textContent = minimized ? '□' : '⌄';
+			return;
+		}
 		if (action === 'mute') {
 			const track = this.localStream?.getAudioTracks()[0];
 			if (!track) return this.fail(new Error('Mikrofon saknas.'));
 			track.enabled = !track.enabled;
 			document.querySelector('[data-call-control="mute"]').textContent = track.enabled ? 'Stäng av mikrofon' : 'Slå på mikrofon';
+			document.querySelector('[data-call-control="mute"]')?.setAttribute('aria-pressed', String(!track.enabled));
 			return;
 		}
 		if (action === 'camera') return this.toggleCamera();
@@ -273,15 +286,20 @@ export class ChatterCalls {
 		let track = this.localStream?.getVideoTracks()[0];
 		if (!track) {
 			const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+			if (!this.callId || !this.localStream) { stream.getTracks().forEach(item => item.stop()); return; }
 			track = stream.getVideoTracks()[0];
 			this.localStream.addTrack(track);
 			for (const pc of this.peers.values()) {
 				pc.addTrack(track, this.localStream);
 			}
 			document.querySelector('[data-peer-video="' + this.user.id + '"]')?.classList.remove('audio-only');
+			document.querySelector('[data-call-control="camera"]')?.setAttribute('aria-pressed', 'false');
+			document.querySelector('[data-call-control="camera"]').textContent = 'Stäng av kamera';
+			return;
 		}
 		track.enabled = !track.enabled;
 		document.querySelector('[data-call-control="camera"]').textContent = track.enabled ? 'Stäng av kamera' : 'Slå på kamera';
+		document.querySelector('[data-call-control="camera"]')?.setAttribute('aria-pressed', String(track.enabled));
 	}
 
 	async toggleScreen() {
@@ -289,8 +307,10 @@ export class ChatterCalls {
 			return this.stopScreen();
 		}
 		this.screenStream = await navigator.mediaDevices.getDisplayMedia({ video: true });
+		if (!this.callId || !this.localStream) { this.screenStream.getTracks().forEach(track => track.stop()); this.screenStream = null; return; }
 		const screenTrack = this.screenStream.getVideoTracks()[0];
 		const cameraTrack = this.localStream.getVideoTracks()[0];
+		this.cameraEnabledBeforeShare = cameraTrack?.enabled ?? null;
 		if (cameraTrack) cameraTrack.enabled = false;
 		for (const pc of this.peers.values()) {
 			const sender = pc.getSenders().find(item => item.track?.kind === 'video');
@@ -298,9 +318,10 @@ export class ChatterCalls {
 			else pc.addTrack(screenTrack, this.screenStream);
 		}
 		document.querySelector('[data-call-control="screen"]').textContent = 'Sluta dela skärmen';
+		document.querySelector('[data-call-control="screen"]')?.setAttribute('aria-pressed', 'true');
 		screenTrack.addEventListener('ended', () => this.stopScreen().catch(error => this.fail(error)), { once: true });
 		const localVideo = document.querySelector(`[data-peer-video="${CSS.escape(this.user.id)}"]`);
-		if (localVideo) localVideo.srcObject = this.screenStream;
+		if (localVideo) { localVideo.srcObject = this.screenStream; localVideo.classList.remove('audio-only'); }
 	}
 
 	async stopScreen() {
@@ -313,10 +334,15 @@ export class ChatterCalls {
 		}
 		this.screenStream.getTracks().forEach(track => track.stop());
 		this.screenStream = null;
-		if (cameraTrack) cameraTrack.enabled = true;
+		if (cameraTrack && this.cameraEnabledBeforeShare !== null) cameraTrack.enabled = this.cameraEnabledBeforeShare;
+		this.cameraEnabledBeforeShare = null;
 		document.querySelector('[data-call-control="screen"]').textContent = 'Dela skärm';
+		document.querySelector('[data-call-control="screen"]')?.setAttribute('aria-pressed', 'false');
 		const localVideo = document.querySelector(`[data-peer-video="${CSS.escape(this.user.id)}"]`);
-		if (localVideo) localVideo.srcObject = this.localStream;
+		if (localVideo) {
+			localVideo.srcObject = this.localStream;
+			localVideo.classList.toggle('audio-only', !cameraTrack);
+		}
 	}
 
 	async hangup() {

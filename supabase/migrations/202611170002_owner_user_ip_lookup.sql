@@ -26,7 +26,7 @@ begin
   end if;
   begin parsed_ip := btrim(p_client_ip)::inet;
   exception when invalid_text_representation or null_value_not_allowed then raise exception 'Invalid IP address'; end;
-  if masklen(parsed_ip) <> case family(parsed_ip) when 4 then 32 else 128 end then
+  if masklen(parsed_ip) <> (case when family(parsed_ip) = 4 then 32 else 128 end) then
     raise exception 'A single IP address is required';
   end if;
   if not exists(select 1 from public.profiles where id=p_user_id) then raise exception 'User not found'; end if;

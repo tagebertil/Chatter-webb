@@ -1,5 +1,6 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { trustedClientIp } from '../_shared/client-ip.js';
+import { inspectTrustedClientIp } from '../_shared/client-ip.js';
+import { hasActiveOwnerAccess } from '../_shared/security-center-access.js';
 import { isUuid, recordedIpResult } from '../_shared/security-center-data.js';
 
 const cors = {
@@ -35,16 +36,32 @@ Deno.serve(async (req) => {
     console.error('security-center: owner authorization lookup failed', { roleCode: roleError?.code, profileCode: profileError?.code });
     return reply({ error: 'Could not verify OWNER access.' }, 503);
   }
-  if (accountRole?.role !== 'OWNER' || profile?.account_status !== 'active') return reply({ error: 'OWNER access required.' }, 403);
-  const clientIp = trustedClientIp(req.headers);
-  if (!clientIp) return reply({ error: 'IP security verification is unavailable.' }, 503);
-  const { data: ipBan, error: ipBanError } = await admin.rpc('security_ip_ban_check', { p_client_ip: clientIp });
-  if (ipBanError) {
-    console.error('security-center: IP ban lookup failed', { code: ipBanError.code, message: ipBanError.message });
+  if (!hasActiveOwnerAccess(user, accountRole?.role, profile?.account_status)) {
+    const denialReason = accountRole?.role !== 'OWNER' ? 'owner_role_required' : 'active_account_required';
+    console.warn('security-center: request denied', {
+      reason: denialReason, currentRole: accountRole?.role || 'missing',
+      accountActive: profile?.account_status === 'active',
+    });
+    return reply({ error: 'OWNER access required.' }, 403);
+  }
+  const clientIpResult = inspectTrustedClientIp(req.headers);
+  const clientIp = clientIpResult.ip;
+  if (!clientIp) {
+    console.warn('security-center: trusted client IP header unavailable', {
+      header: 'cf-connecting-ip', status: clientIpResult.status,
+    });
     return reply({ error: 'IP security verification is unavailable.' }, 503);
   }
-  if (ipBan) return reply({ code: 'IP_BANNED', error: 'This IP address is blocked.', reason: ipBan.reason,
-    appeal_contact: ipBan.appeal_contact, expires_at: ipBan.expires_at }, 403);
+  const { data: ipBan, error: ipBanError } = await admin.rpc('security_ip_ban_check', { p_client_ip: clientIp });
+  if (ipBanError) {
+    console.error('security-center: IP ban lookup failed', { code: ipBanError.code || 'unknown' });
+    return reply({ error: 'IP security verification is unavailable.' }, 503);
+  }
+  if (ipBan) {
+    console.warn('security-center: request denied', { reason: 'ip_ban_active' });
+    return reply({ code: 'IP_BANNED', error: 'This IP address is blocked.', reason: ipBan.reason,
+      appeal_contact: ipBan.appeal_contact, expires_at: ipBan.expires_at }, 403);
+  }
 
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch { return reply({ error: 'Invalid request.' }, 400); }
@@ -54,10 +71,12 @@ Deno.serve(async (req) => {
       p_actor_id: user.id, p_target_user: body.user_id,
     });
     if (error) {
-      console.error('security-center: user IP lookup failed', { code: error.code, message: error.message });
+      console.error('security-center: user IP lookup failed', { code: error.code || 'unknown' });
       return reply({ error: 'Could not load the trusted IP record.' }, error.message?.includes('User not found') ? 404 : 503);
     }
-    return reply(recordedIpResult(data));
+    const result = recordedIpResult(data);
+    console.info('security-center: user IP lookup completed', { recorded: result.recorded });
+    return reply(result);
   }
   if (body.action === 'list-bans') {
     const { data, error } = await admin.rpc('owner_list_ip_bans', { p_actor_id: user.id });

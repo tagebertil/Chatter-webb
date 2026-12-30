@@ -1,5 +1,6 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { trustedClientIp } from '../_shared/client-ip.js';
+import { inspectTrustedClientIp } from '../_shared/client-ip.js';
+import { recordLastTrustedIp } from '../_shared/trusted-ip-record.js';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -17,11 +18,6 @@ const ipFingerprint = async (ip: string, key: string) => {
   const digest = new Uint8Array(await crypto.subtle.sign('HMAC', cryptoKey, new TextEncoder().encode(ip)));
   return [...digest].map(byte => byte.toString(16).padStart(2, '0')).join('');
 };
-const recordLastTrustedIp = async (userId: string, clientIp: string) => {
-  const { error } = await admin.rpc('security_record_user_ip', { p_user_id: userId, p_client_ip: clientIp });
-  if (error) console.error('username-auth: trusted IP record could not be updated', { code: error.code, message: error.message });
-};
-
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (req.method !== 'POST') return respond({ error: 'Method not allowed' }, 405);
@@ -55,11 +51,17 @@ Deno.serve(async (req) => {
     return respond({ error: 'Ogiltig åtgärd.' }, 400);
   }
 
-  const clientIp = trustedClientIp(req.headers);
-  if (!clientIp) return respond({ error: 'IP-säkerhetskontrollen kunde inte verifieras. Försök igen via CHATTER-webbplatsen.' }, 503);
+  const clientIpResult = inspectTrustedClientIp(req.headers);
+  const clientIp = clientIpResult.ip;
+  if (!clientIp) {
+    console.warn('username-auth: trusted client IP header unavailable', {
+      header: 'cf-connecting-ip', status: clientIpResult.status, action,
+    });
+    return respond({ error: 'IP-säkerhetskontrollen kunde inte verifieras. Försök igen via CHATTER-webbplatsen.' }, 503);
+  }
   const { data: ipBan, error: ipBanError } = await admin.rpc('security_ip_ban_check', { p_client_ip: clientIp });
   if (ipBanError) {
-    console.error('username-auth: IP ban lookup failed', { code: ipBanError.code, message: ipBanError.message });
+    console.error('username-auth: IP ban lookup failed', { code: ipBanError.code || 'unknown' });
     return respond({ error: 'IP-säkerhetskontrollen är tillfälligt otillgänglig.' }, 503);
   }
   if (ipBan) {
@@ -128,7 +130,7 @@ Deno.serve(async (req) => {
       await auth.auth.signOut();
       return respond({ error: 'Kontobehörigheten kunde inte läsas. Kontrollera Supabase-migreringen.' }, 503);
     }
-    await recordLastTrustedIp(profile.id, clientIp);
+    await recordLastTrustedIp(admin, profile.id, clientIp, 'login');
     return respond({ access_token: data.session.access_token, refresh_token: data.session.refresh_token, expires_in: data.session.expires_in, token_type: data.session.token_type, username: profile.username, role: accountRole.role });
   }
 
@@ -146,6 +148,6 @@ Deno.serve(async (req) => {
     await admin.auth.admin.deleteUser(created.user.id);
     return respond({ error: 'Kontot skapades inte färdigt. Försök igen.' }, 500);
   }
-  await recordLastTrustedIp(created.user.id, clientIp);
+  await recordLastTrustedIp(admin, created.user.id, clientIp, 'register');
   return respond({ access_token: data.session.access_token, refresh_token: data.session.refresh_token, expires_in: data.session.expires_in, token_type: data.session.token_type, username: username.toLowerCase() }, 201);
 });

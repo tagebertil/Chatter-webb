@@ -52,7 +52,7 @@ begin
   exception when invalid_text_representation then
     return null;
   end;
-  if masklen(parsed_ip) <> case family(parsed_ip) when 4 then 32 else 128 end then
+  if masklen(parsed_ip) <> (case when family(parsed_ip) = 4 then 32 else 128 end) then
     return null;
   end if;
   return parsed_ip;
@@ -94,7 +94,7 @@ begin
   if auth.role() is distinct from 'service_role' then raise exception 'Not authorized'; end if;
   if p_client_ip is null or btrim(p_client_ip) = '' then raise exception 'A server-derived IP address is required'; end if;
   checked_ip := p_client_ip::inet;
-  if masklen(checked_ip) <> case family(checked_ip) when 4 then 32 else 128 end then
+  if masklen(checked_ip) <> (case when family(checked_ip) = 4 then 32 else 128 end) then
     raise exception 'A single IP address is required';
   end if;
   select jsonb_build_object('reason', b.reason, 'appeal_contact', b.appeal_contact, 'expires_at', b.expires_at)
@@ -153,14 +153,14 @@ begin
   exception when invalid_text_representation or null_value_not_allowed then
     raise exception 'Enter a valid IPv4 or IPv6 host address';
   end;
-  if masklen(parsed_ip) <> case family(parsed_ip) when 4 then 32 else 128 end then
+  if masklen(parsed_ip) <> (case when family(parsed_ip) = 4 then 32 else 128 end) then
     raise exception 'CIDR ranges are not supported; enter one host address';
   end if;
   if auth.role() = 'service_role' then
     if p_request_ip is null or btrim(p_request_ip) = '' then raise exception 'Trusted request IP is required'; end if;
     begin current_ip := p_request_ip::inet;
     exception when invalid_text_representation or null_value_not_allowed then raise exception 'Trusted request IP is required'; end;
-    if masklen(current_ip) <> case family(current_ip) when 4 then 32 else 128 end then raise exception 'A single request IP is required'; end if;
+    if masklen(current_ip) <> (case when family(current_ip) = 4 then 32 else 128 end) then raise exception 'A single request IP is required'; end if;
   else
     current_ip := private.request_client_ip();
   end if;

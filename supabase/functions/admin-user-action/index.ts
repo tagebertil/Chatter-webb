@@ -44,6 +44,13 @@ Deno.serve(async (req) => {
   if (ipBan) return reply({ code: 'IP_BANNED', error: 'This IP address is blocked.', reason: ipBan.reason,
     appeal_contact: ipBan.appeal_contact, expires_at: ipBan.expires_at }, 403);
 
+  const recordAdminAction = async (action: 'user_created' | 'user_deleted', targetId: string) => {
+    const { error } = await admin.rpc('record_admin_action', {
+      p_actor_id: actor.id, p_action: action, p_entity_type: 'user', p_entity_id: targetId, p_target_user_id: targetId,
+    });
+    if (error) console.error('admin-user-action: audit write failed', { action, code: error.code || 'unknown' });
+  };
+
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch { return reply({ error: 'Invalid request' }, 400); }
 
@@ -74,6 +81,7 @@ Deno.serve(async (req) => {
         return reply({ error: 'Account was created but the requested role could not be assigned.' }, 403);
       }
     }
+    await recordAdminAction('user_created', created.user.id);
     return reply({ ok: true, username }, 201);
   }
 
@@ -98,5 +106,6 @@ Deno.serve(async (req) => {
   }
   const { error } = await admin.auth.admin.deleteUser(body.user_id);
   if (error) return reply({ error: 'Could not remove account' }, 400);
+  await recordAdminAction('user_deleted', body.user_id);
   return reply({ ok: true });
 });
